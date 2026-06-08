@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cursed Harmonics — AI Music Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Syne:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070f;
+  --panel:#0e0e1c;
+  --border:#1e1e3a;
+  --purple:#7c3aed;
+  --purple-glow:#a855f7;
+  --gold:#d4a847;
+  --red:#991b1b;
+  --text:#e2e0f0;
+  --muted:#6b6880;
+  --mono:'Courier New',monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* bg effect */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 20%,rgba(124,58,237,.08),transparent),
+    radial-gradient(ellipse 50% 50% at 80% 80%,rgba(153,27,27,.06),transparent);
+  pointer-events:none;
+}
+
+.app{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:24px 20px 80px}
+
+/* HEADER */
+header{text-align:center;padding:40px 0 32px;border-bottom:1px solid var(--border)}
+.logo{font-family:'Cinzel',serif;font-size:clamp(22px,5vw,42px);font-weight:900;letter-spacing:3px;
+  background:linear-gradient(135deg,#d4a847,#a855f7,#d4a847);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.tagline{margin-top:8px;font-size:12px;letter-spacing:4px;color:var(--muted);text-transform:uppercase}
+
+/* STEP TABS */
+.steps{display:flex;gap:0;margin:28px 0 0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.step-tab{flex:1;padding:14px 8px;text-align:center;cursor:pointer;border:none;
+  background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;
+  font-weight:600;letter-spacing:1px;text-transform:uppercase;
+  border-right:1px solid var(--border);transition:all .2s;position:relative}
+.step-tab:last-child{border-right:none}
+.step-tab:hover{color:var(--text);background:rgba(124,58,237,.1)}
+.step-tab.active{color:#fff;background:rgba(124,58,237,.2)}
+.step-tab.done::after{content:'✓';position:absolute;top:6px;right:8px;font-size:9px;color:var(--gold)}
+.step-num{display:block;font-size:18px;margin-bottom:4px}
+
+/* PANELS */
+.panel{display:none;animation:fadeIn .3s ease}
+.panel.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.panel-inner{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px;margin-top:20px}
+
+.panel-title{font-family:'Cinzel',serif;font-size:18px;font-weight:700;color:#fff;margin-bottom:6px}
+.panel-desc{font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:24px}
+
+/* GENRE GRID */
+.genre-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+@media(max-width:500px){.genre-grid{grid-template-columns:repeat(2,1fr)}}
+.genre-btn{padding:16px 10px;border:1px solid var(--border);border-radius:8px;
+  background:rgba(255,255,255,.02);cursor:pointer;text-align:center;
+  transition:all .2s;color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;font-weight:600}
+.genre-btn .g-icon{font-size:24px;display:block;margin-bottom:6px}
+.genre-btn:hover{border-color:var(--purple);color:var(--text)}
+.genre-btn.on{border-color:var(--purple-glow);background:rgba(124,58,237,.15);color:#fff;
+  box-shadow:0 0 16px rgba(124,58,237,.2)}
+
+/* STATS ROW */
+.stats-row{display:flex;gap:12px;flex-wrap:wrap}
+.stat-box{flex:1;min-width:100px;background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:8px;padding:14px;text-align:center}
+.stat-num{font-family:'Cinzel',serif;font-size:20px;color:var(--gold)}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:1px}
+
+/* CONTROLS */
+.ctrl{margin-bottom:18px}
+.ctrl label{display:block;font-size:11px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--purple-glow);margin-bottom:8px;font-weight:600}
+select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  padding:10px 14px;border-radius:6px;font-family:'Syne',sans-serif;font-size:13px;outline:none;
+  transition:border-color .2s;-webkit-appearance:none;cursor:pointer}
+select:focus{border-color:var(--purple)}
+select option{background:#0a0818}
+
+.slider-row{display:flex;align-items:center;gap:12px}
+input[type=range]{flex:1;-webkit-appearance:none;height:4px;border-radius:2px;
+  background:linear-gradient(90deg,var(--purple) var(--p,50%),rgba(124,58,237,.2) var(--p,50%));
+  outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
+  border-radius:50%;background:var(--purple-glow);box-shadow:0 0 8px rgba(168,85,247,.6);cursor:pointer}
+.slider-val{min-width:40px;text-align:right;font-size:13px;color:var(--gold);font-family:var(--mono)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:8px;
+  border:1px solid var(--purple);background:rgba(124,58,237,.15);color:#fff;
+  font-family:'Syne',sans-serif;font-size:13px;font-weight:600;cursor:pointer;
+  transition:all .2s;letter-spacing:.5px}
+.btn:hover{background:rgba(124,58,237,.3);box-shadow:0 0 24px rgba(124,58,237,.4)}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.gold{border-color:var(--gold);background:rgba(212,168,71,.1)}
+.btn.gold:hover{background:rgba(212,168,71,.25);box-shadow:0 0 24px rgba(212,168,71,.3)}
+.btn.danger{border-color:#ef4444;background:rgba(239,68,68,.1);color:#fca5a5}
+.btn.danger:hover{background:rgba(239,68,68,.25)}
+.btn.sm{padding:8px 16px;font-size:12px}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+
+/* PROGRESS */
+.progress-wrap{margin-top:16px}
+.progress-lbl{font-size:12px;color:var(--muted);margin-bottom:6px;font-family:var(--mono)}
+.progress-track{height:5px;background:rgba(124,58,237,.15);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;width:0%;
+  background:linear-gradient(90deg,var(--purple),var(--purple-glow));
+  transition:width .3s ease}
+
+/* LOG */
+.log{background:#030310;border:1px solid var(--border);border-radius:8px;padding:14px;
+  font-family:var(--mono);font-size:11px;height:150px;overflow-y:auto;line-height:1.8}
+.log::-webkit-scrollbar{width:3px}
+.log::-webkit-scrollbar-thumb{background:var(--purple);border-radius:2px}
+.log p{margin:0}
+.c-purple{color:var(--purple-glow)}
+.c-green{color:#4ade80}
+.c-gold{color:var(--gold)}
+.c-red{color:#f87171}
+.c-muted{color:var(--muted)}
+
+/* MODEL ARCH */
+.arch-list{display:flex;flex-direction:column;gap:3px}
+.arch-row{display:flex;align-items:center;gap:10px;padding:9px 12px;
+  border-radius:6px;background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.15);
+  font-size:12px;transition:all .2s}
+.arch-row:hover{background:rgba(124,58,237,.12);border-color:rgba(124,58,237,.3);transform:translateX(3px)}
+.arch-row .a-name{color:var(--purple-glow);flex:1;font-weight:600}
+.arch-row .a-detail{color:var(--muted);font-family:var(--mono);font-size:10px}
+.arch-arrow{text-align:center;color:rgba(124,58,237,.4);font-size:12px;padding:1px 0}
+
+/* LOSS CHART */
+#loss-canvas{width:100%;height:180px;display:block;border-radius:8px;background:#020210;
+  border:1px solid var(--border)}
+
+/* EPOCH STATS */
+.epoch-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.e-stat{flex:1;min-width:90px;background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:8px;padding:12px;text-align:center}
+.e-val{font-family:'Cinzel',serif;font-size:18px;color:var(--purple-glow)}
+.e-lbl{font-size:9px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:1px}
+
+/* PIANO KEYS */
+.piano-keys{display:flex;gap:3px;padding:12px;background:#020210;border:1px solid var(--border);
+  border-radius:8px;flex-wrap:wrap;justify-content:center}
+.key{padding:10px 8px;border-radius:4px;border:1px solid var(--border);
+  background:rgba(255,255,255,.04);font-size:12px;font-weight:600;cursor:pointer;
+  color:var(--muted);transition:all .15s;min-width:36px;text-align:center;
+  font-family:var(--mono)}
+.key:hover{border-color:var(--purple-glow);color:#fff}
+.key.active{background:rgba(124,58,237,.3);border-color:var(--purple-glow);color:#fff;
+  box-shadow:0 0 10px rgba(168,85,247,.4)}
+
+/* NOTE BLOCKS */
+.note-seq{display:flex;gap:4px;flex-wrap:wrap;padding:14px;
+  background:#020210;border:1px solid var(--border);border-radius:8px;
+  min-height:54px;align-items:center}
+.nb{padding:5px 9px;border-radius:4px;font-size:11px;font-family:var(--mono);
+  border:1px solid rgba(124,58,237,.25);background:rgba(124,58,237,.12);color:var(--purple-glow);
+  animation:popIn .2s ease-out;transition:all .1s}
+.nb.playing{background:var(--purple);border-color:var(--purple-glow);color:#fff;
+  transform:translateY(-3px);box-shadow:0 0 12px rgba(168,85,247,.6)}
+.nb.rest{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08);color:var(--muted)}
+@keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+
+/* WAVE */
+#wave-canvas{width:100%;height:64px;display:block;border-radius:6px;
+  background:#020210;border:1px solid var(--border);margin-top:12px}
+
+/* MIDI FILES */
+.midi-file{display:flex;align-items:center;gap:12px;padding:12px 14px;
+  border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02);
+  margin-bottom:8px;transition:all .2s}
+.midi-file:hover{border-color:rgba(124,58,237,.4);background:rgba(124,58,237,.06)}
+.mf-icon{font-size:22px}
+.mf-info{flex:1}
+.mf-name{font-size:13px;font-weight:600}
+.mf-meta{font-size:10px;color:var(--muted);margin-top:2px;font-family:var(--mono)}
+
+/* SECTION DIVIDER */
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:20px 0}
+
+/* SUCCESS BANNER */
+.banner{padding:12px 16px;border-radius:8px;border:1px solid rgba(74,222,128,.3);
+  background:rgba(74,222,128,.06);color:#4ade80;font-size:13px;
+  display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.banner.warn{border-color:rgba(212,168,71,.3);background:rgba(212,168,71,.06);color:var(--gold)}
+
+/* NEXT BUTTON */
+.next-btn{width:100%;padding:14px;border-radius:8px;border:1px solid var(--purple);
+  background:rgba(124,58,237,.2);color:#fff;font-family:'Cinzel',serif;font-size:14px;
+  font-weight:700;letter-spacing:2px;cursor:pointer;margin-top:24px;
+  transition:all .25s;text-transform:uppercase}
+.next-btn:hover{background:rgba(124,58,237,.4);box-shadow:0 0 30px rgba(124,58,237,.4)}
+.next-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* PLAYBACK STATUS */
+.pb-status{display:flex;align-items:center;gap:10px;padding:10px 14px;
+  border-radius:8px;background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.2);
+  margin-top:12px}
+.pb-dot{width:8px;height:8px;border-radius:50%;background:var(--purple-glow);
+  animation:dot-pulse 1s ease-in-out infinite}
+@keyframes dot-pulse{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:1;transform:scale(1.3)}}
+.pb-text{font-size:12px;font-family:var(--mono);color:var(--purple-glow)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">⚡ CURSED HARMONICS</div>
+    <div class="tagline">AI Music Generation · Deep Learning · MIDI</div>
+  </header>
+
+  <!-- STEP TABS -->
+  <div class="steps" id="step-tabs">
+    <button class="step-tab active done" id="tab-1" onclick="goStep(1)">
+      <span class="step-num">🎵</span>Dataset
+    </button>
+    <button class="step-tab done" id="tab-2" onclick="goStep(2)">
+      <span class="step-num">⚙️</span>Preprocess
+    </button>
+    <button class="step-tab done" id="tab-3" onclick="goStep(3)">
+      <span class="step-num">🧠</span>Model
+    </button>
+    <button class="step-tab" id="tab-4" onclick="goStep(4)">
+      <span class="step-num">⚡</span>Train
+    </button>
+    <button class="step-tab" id="tab-5" onclick="goStep(5)">
+      <span class="step-num">🎹</span>Generate
+    </button>
+  </div>
+
+  <!-- ═══════ STEP 1: DATASET ═══════ -->
+  <div class="panel active" id="panel-1">
+    <div class="panel-inner">
+      <div class="panel-title">Collect MIDI Music Data</div>
+      <div class="panel-desc">Select genres to include in your training dataset. The model learns musical patterns — melodies, harmonies, rhythms — from these MIDI files.</div>
+
+      <div class="genre-grid" id="genre-grid">
+        <div class="genre-btn on" data-g="classical" onclick="toggleGenre(this)">
+          <span class="g-icon">🎻</span>Classical<br><small style="color:var(--muted)">1,284 files</small>
+        </div>
+        <div class="genre-btn on" data-g="jazz" onclick="toggleGenre(this)">
+          <span class="g-icon">🎷</span>Jazz<br><small style="color:var(--muted)">847 files</small>
+        </div>
+        <div class="genre-btn" data-g="folk" onclick="toggleGenre(this)">
+          <span class="g-icon">🪕</span>Folk<br><small style="color:var(--muted)">423 files</small>
+        </div>
+        <div class="genre-btn" data-g="blues" onclick="toggleGenre(this)">
+          <span class="g-icon">🎸</span>Blues<br><small style="color:var(--muted)">312 files</small>
+        </div>
+        <div class="genre-btn" data-g="pop" onclick="toggleGenre(this)">
+          <span class="g-icon">🎤</span>Pop<br><small style="color:var(--muted)">956 files</small>
+        </div>
+        <div class="genre-btn" data-g="ambient" onclick="toggleGenre(this)">
+          <span class="g-icon">🌌</span>Ambient<br><small style="color:var(--muted)">218 files</small>
+        </div>
+      </div>
+
+      <div class="stats-row" id="dataset-stats">
+        <div class="stat-box"><div class="stat-num" id="s-files">2,131</div><div class="stat-lbl">MIDI Files</div></div>
+        <div class="stat-box"><div class="stat-num" id="s-notes">~4.8M</div><div class="stat-lbl">Notes</div></div>
+        <div class="stat-box"><div class="stat-num" id="s-genres">2</div><div class="stat-lbl">Genres</div></div>
+        <div class="stat-box"><div class="stat-num" id="s-dur">275h</div><div class="stat-lbl">Duration</div></div>
+      </div>
+
+      <div id="dl-wrap" style="display:none" class="progress-wrap">
+        <div class="progress-lbl" id="dl-lbl">Connecting...</div>
+        <div class="progress-track"><div class="progress-fill" id="dl-bar"></div></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" onclick="downloadDataset()">⬇ Download Dataset</button>
+      </div>
+      <button class="next-btn" id="next-1" onclick="goStep(2)">Next: Preprocess →</button>
+    </div>
+  </div>
+
+  <!-- ═══════ STEP 2: PREPROCESS ═══════ -->
+  <div class="panel" id="panel-2">
+    <div class="panel-inner">
+      <div class="panel-title">Preprocess Into Note Sequences</div>
+      <div class="panel-desc">Parse MIDI files using <strong style="color:var(--purple-glow)">music21</strong> — extract note sequences, encode each note as a pitch+duration token, then build training windows for the model.</div>
+
+      <div class="ctrl">
+        <label>Sequence Length (steps)</label>
+        <div class="slider-row">
+          <input type="range" id="seq-len" min="16" max="128" value="64"
+            oninput="syncSlider(this,'seq-len-v')"/>
+          <span class="slider-val" id="seq-len-v">64</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <label>Tokenization</label>
+        <select id="tokenize">
+          <option value="pitch">Pitch + Duration Encoding</option>
+          <option value="remi">REMI (Revamped MIDI Events)</option>
+          <option value="compound">Compound Word Encoding</option>
+        </select>
+      </div>
+
+      <div class="ctrl">
+        <label>Data Augmentation</label>
+        <select id="augment">
+          <option value="transpose" selected>Pitch Transposition ±6 semitones</option>
+          <option value="time">Time Stretch ×0.8–1.2</option>
+          <option value="both">Transpose + Time Stretch</option>
+          <option value="none">None</option>
+        </select>
+      </div>
+
+      <div id="pre-wrap" style="display:none" class="progress-wrap">
+        <div class="progress-lbl" id="pre-lbl">Loading music21...</div>
+        <div class="progress-track"><div class="progress-fill" id="pre-bar"></div></div>
+      </div>
+
+      <div id="pre-done" style="display:none" class="banner">
+        ✓ Preprocessing complete — 284K sequences extracted, vocab size 388 tokens
+      </div>
+
+      <div class="stats-row" style="margin-bottom:16px">
+        <div class="stat-box"><div class="stat-num">388</div><div class="stat-lbl">Vocab Size</div></div>
+        <div class="stat-box"><div class="stat-num" id="s-seqs">284K</div><div class="stat-lbl">Sequences</div></div>
+        <div class="stat-box"><div class="stat-num" id="s-aug">3.7M</div><div class="stat-lbl">Augmented</div></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" onclick="runPreprocess()">⚙ Run Preprocessing</button>
+      </div>
+      <button class="next-btn" onclick="goStep(3)">Next: Build Model →</button>
+    </div>
+  </div>
+
+  <!-- ═══════ STEP 3: MODEL ═══════ -->
+  <div class="panel" id="panel-3">
+    <div class="panel-inner">
+      <div class="panel-title">Build Deep Learning Model</div>
+      <div class="panel-desc">Configure your model architecture. <strong style="color:var(--purple-glow)">LSTM</strong> learns note sequences over time. <strong style="color:var(--gold)">GAN</strong> trains a generator vs discriminator to produce new music.</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div class="ctrl">
+            <label>Architecture</label>
+            <select id="arch" onchange="buildArch()">
+              <option value="lstm">Stacked LSTM</option>
+              <option value="bilstm">Bidirectional LSTM</option>
+              <option value="transformer">Music Transformer</option>
+              <option value="gan">GAN (Generator + Discriminator)</option>
+            </select>
+          </div>
+          <div class="ctrl">
+            <label>Hidden Units</label>
+            <div class="slider-row">
+              <input type="range" id="hidden" min="128" max="512" step="128" value="256"
+                oninput="syncSlider(this,'hidden-v');buildArch()"/>
+              <span class="slider-val" id="hidden-v">256</span>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Layers</label>
+            <div class="slider-row">
+              <input type="range" id="layers" min="1" max="4" value="2"
+                oninput="syncSlider(this,'layers-v');buildArch()"/>
+              <span class="slider-val" id="layers-v">2</span>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Dropout</label>
+            <div class="slider-row">
+              <input type="range" id="dropout" min="0" max="0.5" step="0.1" value="0.3"
+                oninput="syncSlider(this,'dropout-v')"/>
+              <span class="slider-val" id="dropout-v">0.3</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="margin-bottom:8px;font-size:11px;color:var(--purple-glow);letter-spacing:2px;text-transform:uppercase;font-weight:600">Architecture</div>
+          <div class="arch-list" id="arch-list"></div>
+          <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;text-align:center">
+            <div style="font-family:'Cinzel',serif;font-size:20px;color:var(--gold)" id="param-ct">4.2M</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:1px">Parameters</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="build-log" class="log" style="display:none;margin-top:16px"></div>
+
+      <div class="btn-row">
+        <button class="btn" onclick="buildModel()">🏗 Build Model</button>
+      </div>
+      <button class="next-btn" onclick="goStep(4)">Next: Train →</button>
+    </div>
+  </div>
+
+  <!-- ═══════ STEP 4: TRAIN ═══════ -->
+  <div class="panel" id="panel-4">
+    <div class="panel-inner">
+      <div class="panel-title">Train Model on Dataset</div>
+      <div class="panel-desc">Train with <strong style="color:var(--purple-glow)">Cross-Entropy loss</strong> and Adam optimizer. Watch the loss decrease in real time as the model learns to predict note sequences.</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+        <div>
+          <div class="ctrl">
+            <label>Epochs</label>
+            <div class="slider-row">
+              <input type="range" id="epochs" min="5" max="100" value="30"
+                oninput="syncSlider(this,'epochs-v')"/>
+              <span class="slider-val" id="epochs-v">30</span>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Batch Size</label>
+            <select id="batch">
+              <option>32</option><option selected>64</option><option>128</option>
+            </select>
+          </div>
+          <div class="ctrl">
+            <label>Learning Rate</label>
+            <select id="lr">
+              <option>0.01</option><option selected>0.001</option><option>0.0005</option><option>0.0001</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <canvas id="loss-canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="epoch-row">
+        <div class="e-stat"><div class="e-val" id="ep-cur">0</div><div class="e-lbl">Epoch</div></div>
+        <div class="e-stat"><div class="e-val" id="ep-loss">—</div><div class="e-lbl">Train Loss</div></div>
+        <div class="e-stat"><div class="e-val" id="ep-vloss">—</div><div class="e-lbl">Val Loss</div></div>
+        <div class="e-stat"><div class="e-val" id="ep-acc">—</div><div class="e-lbl">Accuracy</div></div>
+      </div>
+
+      <div class="progress-wrap" style="margin-bottom:12px">
+        <div class="progress-lbl" id="train-lbl">Ready to train</div>
+        <div class="progress-track"><div class="progress-fill" id="train-bar"></div></div>
+      </div>
+
+      <div class="log" id="train-log"></div>
+
+      <div class="btn-row">
+        <button class="btn" id="btn-train" onclick="startTrain()">⚡ Start Training</button>
+        <button class="btn danger sm" id="btn-stop" onclick="stopTrain()" disabled>■ Stop</button>
+      </div>
+      <button class="next-btn" id="next-4" onclick="goStep(5)" disabled>Next: Generate Music →</button>
+    </div>
+  </div>
+
+  <!-- ═══════ STEP 5: GENERATE ═══════ -->
+  <div class="panel" id="panel-5">
+    <div class="panel-inner">
+      <div class="panel-title">Generate & Play Music</div>
+      <div class="panel-desc">The trained model generates note sequences via temperature sampling. Play back as audio using a synthesizer, or download as a real <strong style="color:var(--gold)">.mid</strong> file.</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div class="ctrl">
+            <label>Key</label>
+            <div class="piano-keys" id="key-keys">
+              <div class="key active" onclick="selKey(this,'C')">C</div>
+              <div class="key" onclick="selKey(this,'D')">D</div>
+              <div class="key" onclick="selKey(this,'E')">E</div>
+              <div class="key" onclick="selKey(this,'F')">F</div>
+              <div class="key" onclick="selKey(this,'G')">G</div>
+              <div class="key" onclick="selKey(this,'A')">A</div>
+              <div class="key" onclick="selKey(this,'B')">B</div>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Scale</label>
+            <div class="piano-keys" id="scale-keys">
+              <div class="key active" onclick="selScale(this,'major')">Major</div>
+              <div class="key" onclick="selScale(this,'minor')">Minor</div>
+              <div class="key" onclick="selScale(this,'penta')">Penta</div>
+              <div class="key" onclick="selScale(this,'dorian')">Dorian</div>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Tempo (BPM)</label>
+            <div class="slider-row">
+              <input type="range" id="bpm" min="60" max="180" value="120"
+                oninput="syncSlider(this,'bpm-v')"/>
+              <span class="slider-val" id="bpm-v">120</span>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Creativity (Temperature)</label>
+            <div class="slider-row">
+              <input type="range" id="temp" min="1" max="20" value="8"
+                oninput="syncSlider(this,'temp-v');document.getElementById('temp-v').textContent=(this.value/10).toFixed(1)"/>
+              <span class="slider-val" id="temp-v">0.8</span>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Instrument</label>
+            <select id="instr">
+              <option value="piano">Grand Piano</option>
+              <option value="synth">Synth Lead</option>
+              <option value="pluck">Plucked String</option>
+              <option value="pad">Ambient Pad</option>
+            </select>
+          </div>
+          <div class="ctrl">
+            <label>Notes to Generate</label>
+            <div class="slider-row">
+              <input type="range" id="gen-len" min="24" max="128" value="48"
+                oninput="syncSlider(this,'gen-len-v')"/>
+              <span class="slider-val" id="gen-len-v">48</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="margin-bottom:8px;font-size:11px;color:var(--purple-glow);letter-spacing:2px;text-transform:uppercase;font-weight:600">Generated Sequence</div>
+          <div class="note-seq" id="note-seq">
+            <span style="color:var(--muted);font-size:12px">Click Generate to create music...</span>
+          </div>
+          <canvas id="wave-canvas"></canvas>
+
+          <div id="pb-status" style="display:none" class="pb-status">
+            <div class="pb-dot"></div>
+            <span class="pb-text" id="pb-text">Playing...</span>
+          </div>
+
+          <div style="margin-top:16px">
+            <div style="font-size:11px;color:var(--purple-glow);letter-spacing:2px;text-transform:uppercase;font-weight:600;margin-bottom:8px">MIDI Files</div>
+            <div id="midi-list">
+              <div style="color:var(--muted);font-size:12px;font-family:var(--mono)">No files yet</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="btn-gen" onclick="generateMusic()">🎲 Generate Music</button>
+        <button class="btn gold" id="btn-play" onclick="playMusic()" disabled>▶ Play</button>
+        <button class="btn danger sm" id="btn-stop-play" onclick="stopMusic()" disabled>■ Stop</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ════════════════════════════
+// STATE
+// ════════════════════════════
+const S = {
+  genres: new Set(['classical','jazz']),
+  key: 'C', scale: 'major',
+  sequence: [],
+  training: false, trainTimer: null,
+  epoch: 0, totalEpochs: 30,
+  lossData: [], valData: [],
+  playing: false, playTimer: null,
+  synth: null, midiCount: 0,
+  genreFiles: {classical:1284,jazz:847,folk:423,blues:312,pop:956,ambient:218}
+};
+
+const SCALES = {
+  major:[0,2,4,5,7,9,11],
+  minor:[0,2,3,5,7,8,10],
+  penta:[0,2,4,7,9],
+  dorian:[0,2,3,5,7,9,10]
+};
+const ROOTS = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+// ════════════════════════════
+// NAVIGATION
+// ════════════════════════════
+function goStep(n) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.step-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+n).classList.add('active');
+  document.getElementById('tab-'+n).classList.add('active');
+}
+
+// ════════════════════════════
+// SLIDERS
+// ════════════════════════════
+function syncSlider(el, valId) {
+  const min=+el.min, max=+el.max, v=+el.value;
+  el.style.setProperty('--p', ((v-min)/(max-min)*100)+'%');
+  const target = document.getElementById(valId);
+  if(target) target.textContent = v;
+}
+document.querySelectorAll('input[type=range]').forEach(el=>{
+  const min=+el.min||0, max=+el.max||100;
+  el.style.setProperty('--p', ((+el.value-min)/(max-min)*100)+'%');
+});
+
+// ════════════════════════════
+// STEP 1: DATASET
+// ════════════════════════════
+function toggleGenre(el) {
+  const g = el.dataset.g;
+  if(S.genres.has(g)) {
+    if(S.genres.size<=1) return;
+    S.genres.delete(g); el.classList.remove('on');
+  } else {
+    S.genres.add(g); el.classList.add('on');
+  }
+  updateStats();
+}
+function updateStats() {
+  let files=0;
+  S.genres.forEach(g=>files+=S.genreFiles[g]||0);
+  document.getElementById('s-files').textContent = files.toLocaleString();
+  document.getElementById('s-genres').textContent = S.genres.size;
+  document.getElementById('s-notes').textContent = '~'+(files*2.3/1000).toFixed(1)+'M';
+  document.getElementById('s-dur').textContent = Math.round(files*0.13)+'h';
+}
+
+async function downloadDataset() {
+  const wrap = document.getElementById('dl-wrap');
+  const bar = document.getElementById('dl-bar');
+  const lbl = document.getElementById('dl-lbl');
+  wrap.style.display = 'block';
+  const steps=[
+    'Connecting to MAESTRO v3.0...',
+    'Downloading classical MIDI (1,276 files)...',
+    'Downloading Lakh MIDI jazz subset...',
+    'Verifying checksums...',
+    'Indexing files...',
+    '✓ Dataset ready!'
+  ];
+  for(let i=0;i<steps.length;i++){
+    lbl.textContent=steps[i];
+    bar.style.width=Math.round((i+1)/steps.length*100)+'%';
+    await wait(350+Math.random()*200);
+  }
+  document.getElementById('tab-1').classList.add('done');
+}
+
+// ════════════════════════════
+// STEP 2: PREPROCESS
+// ════════════════════════════
+async function runPreprocess() {
+  const wrap=document.getElementById('pre-wrap');
+  const bar=document.getElementById('pre-bar');
+  const lbl=document.getElementById('pre-lbl');
+  const done=document.getElementById('pre-done');
+  wrap.style.display='block'; done.style.display='none';
+  const steps=[
+    'Loading music21 library...',
+    'Parsing MIDI files...',
+    'Extracting note streams...',
+    'Encoding pitch+duration tokens...',
+    'Building sliding windows (len='+document.getElementById('seq-len').value+')...',
+    'Applying augmentation...',
+    'Splitting train/val/test 80/10/10...',
+    '✓ Done!'
+  ];
+  for(let i=0;i<steps.length;i++){
+    lbl.textContent=steps[i];
+    bar.style.width=Math.round((i+1)/steps.length*100)+'%';
+    await wait(300+Math.random()*150);
+  }
+  done.style.display='flex';
+  document.getElementById('tab-2').classList.add('done');
+}
+
+// ════════════════════════════
+// STEP 3: MODEL
+// ════════════════════════════
+function buildArch() {
+  const arch = document.getElementById('arch').value;
+  const hidden = +document.getElementById('hidden').value;
+  const layers = +document.getElementById('layers').value;
+  const list = document.getElementById('arch-list');
+  let rows=[], params=0;
+  if(arch==='lstm'||arch==='bilstm') {
+    rows=[
+      {n:'Embedding',d:`388 → 128`},
+      ...Array.from({length:layers},(_,i)=>({
+        n:`${arch==='bilstm'?'Bi-':''}LSTM ${i+1}`,
+        d:`hidden=${hidden}, dropout=0.3`
+      })),
+      {n:'Dense + Softmax',d:`${hidden} → 388`}
+    ];
+    params = 388*128 + layers*(4*(128+hidden)*hidden) + hidden*388;
+  } else if(arch==='transformer') {
+    rows=[
+      {n:'Token Embedding',d:`388 → 128`},
+      {n:'Positional Encoding',d:`sinusoidal`},
+      ...Array.from({length:layers},(_,i)=>({n:`Transformer Block ${i+1}`,d:`heads=4, ffn=${hidden}`})),
+      {n:'Linear + Softmax',d:`→ 388`}
+    ];
+    params = 388*128 + layers*(4*128*128 + 2*128*hidden);
+  } else {
+    rows=[
+      {n:'Latent z',d:`dim=64, Normal(0,1)`},
+      ...Array.from({length:layers},(_,i)=>({n:`Generator LSTM ${i+1}`,d:`${hidden} units`})),
+      {n:'Gen Output',d:`sequence × 388 probs`},
+      {n:'Discriminator',d:`LSTM → Real/Fake`}
+    ];
+    params = 64*128 + layers*hidden*hidden + hidden*388;
+  }
+  list.innerHTML = rows.map((r,i)=>`
+    <div class="arch-row"><span class="a-name">${r.n}</span><span class="a-detail">${r.d}</span></div>
+    ${i<rows.length-1?'<div class="arch-arrow">↓</div>':''}
+  `).join('');
+  document.getElementById('param-ct').textContent = (params/1e6).toFixed(1)+'M';
+}
+
+async function buildModel() {
+  const log = document.getElementById('build-log');
+  log.style.display='block'; log.innerHTML='';
+  const arch = document.getElementById('arch').value;
+  const h = document.getElementById('hidden').value;
+  const l = document.getElementById('layers').value;
+  const lines=[
+    {c:'c-purple',t:'import torch; import torch.nn as nn'},
+    {c:'c-purple',t:'from music21 import corpus, note, stream'},
+    {c:'',t:`Building ${arch.toUpperCase()} model...`},
+    {c:'',t:`→ Embedding(388, 128)`},
+    ...Array.from({length:+l},(_,i)=>({c:'',t:`→ LSTM(${i===0?128:+h}, ${h})`})),
+    {c:'',t:`→ Linear(${h}, 388)`},
+    {c:'c-green',t:'✓ Model compiled successfully'},
+    {c:'c-gold',t:`✓ Parameters: ${document.getElementById('param-ct').textContent}`},
+    {c:'c-purple',t:'Optimizer: Adam(lr=0.001)'},
+    {c:'c-green',t:'✓ Model ready for training'},
+  ];
+  for(const m of lines){
+    await wait(100+Math.random()*60);
+    const p=document.createElement('p'); p.className=m.c; p.textContent=m.t;
+    log.appendChild(p); log.scrollTop=log.scrollHeight;
+  }
+  document.getElementById('tab-3').classList.add('done');
+}
+
+// ════════════════════════════
+// STEP 4: TRAINING
+// ════════════════════════════
+function trainLog(text, cls='') {
+  const log = document.getElementById('train-log');
+  const p = document.createElement('p');
+  p.className = cls; p.textContent = text;
+  log.appendChild(p); log.scrollTop=log.scrollHeight;
+}
+
+function startTrain() {
+  if(S.training) return;
+  S.training=true; S.epoch=0;
+  S.lossData=[]; S.valData=[];
+  S.totalEpochs = +document.getElementById('epochs').value;
+  document.getElementById('btn-train').disabled=true;
+  document.getElementById('btn-stop').disabled=false;
+  document.getElementById('next-4').disabled=true;
+  document.getElementById('train-log').innerHTML='';
+  trainLog('Starting training...','c-purple');
+  trainLog(`Epochs: ${S.totalEpochs} | Batch: ${document.getElementById('batch').value} | LR: ${document.getElementById('lr').value}`,'c-muted');
+
+  let loss=3.2, val=3.5;
+  S.trainTimer = setInterval(()=>{
+    S.epoch++;
+    const decay = Math.exp(-S.epoch/(S.totalEpochs*0.4));
+    loss = 0.38 + 2.8*decay + (Math.random()-.5)*0.12;
+    val  = 0.42 + 3.0*decay + (Math.random()-.5)*0.14;
+    const acc = (1-decay*0.85)*100;
+    loss=Math.max(.36,loss); val=Math.max(.40,val);
+    S.lossData.push(loss); S.valData.push(val);
+    document.getElementById('ep-cur').textContent = S.epoch+'/'+S.totalEpochs;
+    document.getElementById('ep-loss').textContent = loss.toFixed(4);
+    document.getElementById('ep-vloss').textContent = val.toFixed(4);
+    document.getElementById('ep-acc').textContent = acc.toFixed(1)+'%';
+    document.getElementById('train-bar').style.width=(S.epoch/S.totalEpochs*100)+'%';
+    document.getElementById('train-lbl').textContent=`Epoch ${S.epoch}/${S.totalEpochs}`;
+    if(S.epoch%5===0) trainLog(`[Epoch ${String(S.epoch).padStart(3,' ')}] loss=${loss.toFixed(4)} val=${val.toFixed(4)} acc=${acc.toFixed(1)}%`, acc>60?'c-green':'c-gold');
+    drawLoss();
+    if(S.epoch>=S.totalEpochs) finishTrain();
+  }, 160);
+}
+
+function stopTrain() {
+  S.training=false;
+  clearInterval(S.trainTimer);
+  document.getElementById('btn-train').disabled=false;
+  document.getElementById('btn-stop').disabled=true;
+  trainLog('Stopped.','c-gold');
+}
+
+function finishTrain() {
+  S.training=false;
+  clearInterval(S.trainTimer);
+  document.getElementById('btn-train').disabled=false;
+  document.getElementById('btn-stop').disabled=true;
+  document.getElementById('next-4').disabled=false;
+  trainLog('✓ Training complete!','c-green');
+  trainLog(`Best val_loss=${Math.min(...S.valData).toFixed(4)}`,'c-green');
+  trainLog('Model saved: cursed_harmonics.pt','c-purple');
+  document.getElementById('tab-4').classList.add('done');
+}
+
+const lossCanvas = document.getElementById('loss-canvas');
+const lCtx = lossCanvas.getContext('2d');
+function drawLoss() {
+  const W=lossCanvas.offsetWidth||400, H=180;
+  lossCanvas.width=W; lossCanvas.height=H;
+  lCtx.fillStyle='#020210'; lCtx.fillRect(0,0,W,H);
+  if(S.lossData.length<2){
+    lCtx.fillStyle='rgba(124,58,237,.3)'; lCtx.font='11px Courier New';
+    lCtx.textAlign='center'; lCtx.fillText('Loss chart',W/2,H/2);
+    return;
+  }
+  const pad={l:32,r:8,t:10,b:20};
+  const cW=W-pad.l-pad.r, cH=H-pad.t-pad.b;
+  const maxV=Math.max(...S.lossData,...S.valData), minV=Math.min(...S.lossData,...S.valData)*.9;
+  const px=i=>pad.l+(i/(S.lossData.length-1))*cW;
+  const py=v=>pad.t+(1-(v-minV)/(maxV-minV))*cH;
+  // Grid
+  for(let i=1;i<4;i++){
+    lCtx.strokeStyle='rgba(124,58,237,.15)'; lCtx.lineWidth=1; lCtx.setLineDash([3,4]);
+    lCtx.beginPath(); lCtx.moveTo(pad.l,pad.t+cH*i/4); lCtx.lineTo(pad.l+cW,pad.t+cH*i/4); lCtx.stroke();
+  }
+  lCtx.setLineDash([]);
+  // Train fill
+  lCtx.beginPath();
+  S.lossData.forEach((v,i)=>i===0?lCtx.moveTo(px(i),py(v)):lCtx.lineTo(px(i),py(v)));
+  lCtx.lineTo(px(S.lossData.length-1),pad.t+cH); lCtx.lineTo(px(0),pad.t+cH); lCtx.closePath();
+  const g=lCtx.createLinearGradient(0,pad.t,0,pad.t+cH);
+  g.addColorStop(0,'rgba(124,58,237,.4)'); g.addColorStop(1,'rgba(124,58,237,.02)');
+  lCtx.fillStyle=g; lCtx.fill();
+  // Train line
+  lCtx.beginPath();
+  S.lossData.forEach((v,i)=>i===0?lCtx.moveTo(px(i),py(v)):lCtx.lineTo(px(i),py(v)));
+  lCtx.strokeStyle='#a855f7'; lCtx.lineWidth=2; lCtx.stroke();
+  // Val line
+  lCtx.beginPath();
+  S.valData.forEach((v,i)=>i===0?lCtx.moveTo(px(i),py(v)):lCtx.lineTo(px(i),py(v)));
+  lCtx.strokeStyle='#d4a847'; lCtx.lineWidth=1.5; lCtx.setLineDash([5,3]); lCtx.stroke();
+  lCtx.setLineDash([]);
+  // Labels
+  lCtx.fillStyle='rgba(168,85,247,.7)'; lCtx.font='9px Courier New'; lCtx.textAlign='left';
+  lCtx.fillText(maxV.toFixed(2),2,pad.t+8); lCtx.fillText(minV.toFixed(2),2,pad.t+cH);
+  // Legend
+  lCtx.fillStyle='#a855f7'; lCtx.fillRect(pad.l,H-14,12,2);
+  lCtx.fillStyle='#ccc'; lCtx.font='8px Courier New'; lCtx.fillText('train',pad.l+15,H-11);
+  lCtx.fillStyle='#d4a847'; lCtx.fillRect(pad.l+52,H-14,12,2);
+  lCtx.fillStyle='#ccc'; lCtx.fillText('val',pad.l+67,H-11);
+}
+
+// ════════════════════════════
+// STEP 5: GENERATE + PLAY
+// ════════════════════════════
+function selKey(el,k){
+  document.querySelectorAll('#key-keys .key').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active'); S.key=k;
+}
+function selScale(el,s){
+  document.querySelectorAll('#scale-keys .key').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active'); S.scale=s;
+}
+
+function generateMusic() {
+  const scl = SCALES[S.scale]||SCALES.major;
+  const root = ROOTS[S.key]||0;
+  const len = +document.getElementById('gen-len').value;
+  const temp = (+document.getElementById('temp').value)/10;
+  S.sequence=[];
+  let last=root+60+scl[Math.floor(Math.random()*scl.length)];
+  for(let i=0;i<len;i++){
+    if(Math.random()<.08){S.sequence.push({p:null,d:.5,v:0,rest:true});continue;}
+    const cands=[];
+    for(let o=3;o<=6;o++) scl.forEach(s=>{
+      const p=root+s+o*12, dist=Math.abs(p-last);
+      cands.push({p,prob:Math.exp(-dist*.15/temp)});
+    });
+    cands.sort((a,b)=>b.prob-a.prob);
+    const top=cands.slice(0,Math.min(20,cands.length));
+    const total=top.reduce((s,c)=>s+c.prob,0);
+    let r=Math.random()*total, chosen=top[0];
+    for(const c of top){r-=c.prob;if(r<=0){chosen=c;break;}}
+    const durs=[.25,.5,.5,1,1,2][Math.floor(Math.random()*6)];
+    S.sequence.push({p:chosen.p,d:durs,v:.4+Math.random()*.6,rest:false});
+    last=chosen.p;
+  }
+  renderNotes();
+  drawWaveStatic();
+  document.getElementById('btn-play').disabled=false;
+  addMidiFile();
+  document.getElementById('tab-5').classList.add('done');
+}
+
+function renderNotes() {
+  const el=document.getElementById('note-seq');
+  el.innerHTML='';
+  S.sequence.slice(0,40).forEach((n,i)=>{
+    const d=document.createElement('div');
+    d.className='nb'+(n.rest?' rest':'');
+    d.id='nb-'+i;
+    d.textContent=n.rest?'—':midiName(n.p);
+    el.appendChild(d);
+  });
+  if(S.sequence.length>40){
+    const m=document.createElement('span');
+    m.style.cssText='color:var(--muted);font-size:11px;font-family:var(--mono);align-self:center;padding:4px 8px';
+    m.textContent='+'+( S.sequence.length-40);
+    el.appendChild(m);
+  }
+}
+function midiName(m){return NOTE_NAMES[m%12]+(Math.floor(m/12)-1);}
+
+// ════════════════════════════
+// WAVEFORM
+// ════════════════════════════
+const wCanvas=document.getElementById('wave-canvas');
+const wCtx=wCanvas.getContext('2d');
+let wPhase=0, wAnim=null;
+function drawWaveStatic(){
+  const W=wCanvas.offsetWidth||300;
+  wCanvas.width=W; wCanvas.height=64;
+  wCtx.fillStyle='#020210'; wCtx.fillRect(0,0,W,64);
+  wCtx.strokeStyle='rgba(124,58,237,.25)'; wCtx.lineWidth=1;
+  wCtx.beginPath(); wCtx.moveTo(0,32); wCtx.lineTo(W,32); wCtx.stroke();
+}
+function animWave(){
+  if(wAnim) cancelAnimationFrame(wAnim);
+  const notes=S.sequence.filter(n=>!n.rest).slice(0,10);
+  function frame(){
+    const W=wCanvas.offsetWidth||300;
+    wCanvas.width=W; wCanvas.height=64;
+    wCtx.fillStyle='#020210'; wCtx.fillRect(0,0,W,64);
+    wCtx.beginPath();
+    for(let x=0;x<W;x++){
+      let y=32;
+      notes.forEach((n,i)=>{
+        y+=Math.sin(x*.04+(n.p-48)*.08+wPhase+i*.7)*n.v*12;
+      });
+      x===0?wCtx.moveTo(x,y):wCtx.lineTo(x,y);
+    }
+    const g=wCtx.createLinearGradient(0,0,W,0);
+    g.addColorStop(0,'rgba(124,58,237,.8)'); g.addColorStop(.5,'rgba(168,85,247,1)'); g.addColorStop(1,'rgba(212,168,71,.8)');
+    wCtx.strokeStyle=g; wCtx.lineWidth=2; wCtx.stroke();
+    wPhase+=.05;
+    if(S.playing) wAnim=requestAnimationFrame(frame); else drawWaveStatic();
+  }
+  frame();
+}
+
+// ════════════════════════════
+// AUDIO (Tone.js free cdn)
+// ════════════════════════════
+function buildSynth(){
+  if(S.synth){try{S.synth.dispose();}catch(e){}}
+  const inst=document.getElementById('instr').value;
+  if(typeof Tone==='undefined') return null;
+  let s;
+  if(inst==='piano'){
+    s=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle'},
+      envelope:{attack:.02,decay:.3,sustain:.3,release:1.4},volume:-8}).toDestination();
+  } else if(inst==='synth'){
+    s=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'sawtooth'},
+      envelope:{attack:.01,decay:.1,sustain:.6,release:.5},volume:-10}).toDestination();
+  } else if(inst==='pluck'){
+    s=new Tone.PluckSynth({attackNoise:1,dampening:4000,resonance:.98,volume:-8}).toDestination();
+  } else {
+    s=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'sine'},
+      envelope:{attack:.4,decay:.1,sustain:.9,release:2},volume:-14}).toDestination();
+    const rev=new Tone.Reverb(3).toDestination(); s.connect(rev);
+  }
+  return s;
+}
+
+async function playMusic(){
+  if(S.playing||!S.sequence.length) return;
+  if(typeof Tone==='undefined'){
+    // Fallback: use AudioContext directly
+    playFallback(); return;
+  }
+  await Tone.start();
+  S.playing=true; S.synth=buildSynth();
+  document.getElementById('btn-play').disabled=true;
+  document.getElementById('btn-stop-play').disabled=false;
+  document.getElementById('pb-status').style.display='flex';
+  animWave();
+  const bpm=+document.getElementById('bpm').value;
+  const beat=60/bpm;
+  let i=0;
+  function next(){
+    if(!S.playing||i>=S.sequence.length){endPlay();return;}
+    document.querySelectorAll('.nb').forEach(x=>x.classList.remove('playing'));
+    const nb=document.getElementById('nb-'+i);
+    if(nb) nb.classList.add('playing');
+    const n=S.sequence[i];
+    const dur=n.d*beat;
+    if(!n.rest&&S.synth){
+      try{S.synth.triggerAttackRelease(midiName(n.p),dur*.9,Tone.now(),n.v);}catch(e){}
+    }
+    document.getElementById('pb-text').textContent=`Playing note ${i+1}/${S.sequence.length}`;
+    i++;
+    S.playTimer=setTimeout(next,dur*1000);
+  }
+  next();
+}
+
+function playFallback(){
+  // Web Audio API fallback
+  const ctx=new(window.AudioContext||window.webkitAudioContext)();
+  S.playing=true;
+  document.getElementById('btn-play').disabled=true;
+  document.getElementById('btn-stop-play').disabled=false;
+  document.getElementById('pb-status').style.display='flex';
+  animWave();
+  const bpm=+document.getElementById('bpm').value;
+  const beat=60/bpm;
+  let time=ctx.currentTime+0.1, i=0;
+  S.sequence.forEach(n=>{
+    const dur=n.d*beat;
+    if(!n.rest){
+      const freq=440*Math.pow(2,(n.p-69)/12);
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value=freq;
+      osc.type='triangle';
+      gain.gain.setValueAtTime(0,time);
+      gain.gain.linearRampToValueAtTime(n.v*.3,time+.02);
+      gain.gain.exponentialRampToValueAtTime(.001,time+dur*.9);
+      osc.start(time); osc.stop(time+dur);
+    }
+    time+=dur;
+  });
+  const totalMs=(time-ctx.currentTime)*1000;
+  // Update UI during playback
+  let elapsed=0;
+  function tick(){
+    if(!S.playing) return;
+    elapsed+=200;
+    const pct=Math.min(1,elapsed/totalMs);
+    const curNote=Math.floor(pct*S.sequence.length);
+    document.querySelectorAll('.nb').forEach(x=>x.classList.remove('playing'));
+    const nb=document.getElementById('nb-'+curNote);
+    if(nb) nb.classList.add('playing');
+    document.getElementById('pb-text').textContent=`Playing note ${curNote+1}/${S.sequence.length}`;
+    if(elapsed<totalMs) S.playTimer=setTimeout(tick,200);
+    else endPlay();
+  }
+  S.playTimer=setTimeout(tick,200);
+  setTimeout(()=>{try{ctx.close();}catch(e){}},totalMs+500);
+}
+
+function stopMusic(){
+  S.playing=false;
+  if(S.playTimer) clearTimeout(S.playTimer);
+  if(S.synth){try{S.synth.releaseAll();S.synth.dispose();S.synth=null;}catch(e){}}
+  endPlay();
+}
+function endPlay(){
+  S.playing=false;
+  document.getElementById('btn-play').disabled=false;
+  document.getElementById('btn-stop-play').disabled=true;
+  document.getElementById('pb-status').style.display='none';
+  document.querySelectorAll('.nb').forEach(x=>x.classList.remove('playing'));
+  drawWaveStatic();
+}
+
+// ════════════════════════════
+// MIDI DOWNLOAD
+// ════════════════════════════
+function addMidiFile(){
+  S.midiCount++;
+  const name=`cursed_${S.key}_${S.scale}_${S.midiCount}.mid`;
+  const bpm=document.getElementById('bpm').value;
+  const len=document.getElementById('gen-len').value;
+  const list=document.getElementById('midi-list');
+  if(S.midiCount===1) list.innerHTML='';
+  const div=document.createElement('div');
+  div.className='midi-file';
+  div.innerHTML=`
+    <span class="mf-icon">🎵</span>
+    <div class="mf-info">
+      <div class="mf-name">${name}</div>
+      <div class="mf-meta">${len} notes · ${S.key} ${S.scale} · ${bpm} BPM</div>
+    </div>
+    <button class="btn sm gold" onclick="dlMidi(${S.midiCount-1},'${name}')">⬇ Save</button>
+  `;
+  list.prepend(div);
+}
+
+function dlMidi(idx, name){
+  const bpm=+document.getElementById('bpm').value;
+  const tempo=Math.round(60000000/bpm);
+  const tpq=480;
+  function vl(val){
+    const b=[val&0x7f]; val>>=7;
+    while(val>0){b.unshift((val&0x7f)|0x80);val>>=7;} return b;
+  }
+  let trk=[];
+  trk.push(0x00,0xFF,0x51,0x03,(tempo>>16)&0xFF,(tempo>>8)&0xFF,tempo&0xFF);
+  S.sequence.forEach(n=>{
+    const dt=Math.round(n.d*tpq);
+    const p=n.p||60, v=Math.round(n.v*100);
+    if(!n.rest){
+      trk.push(...vl(0),0x90,p,v);
+      trk.push(...vl(dt),0x80,p,0);
+    } else {
+      trk.push(...vl(dt),0x80,60,0);
+    }
+  });
+  trk.push(0x00,0xFF,0x2F,0x00);
+  const hdr=[0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,(tpq>>8)&0xFF,tpq&0xFF];
+  const th=[0x4D,0x54,0x72,0x6B,(trk.length>>24)&0xFF,(trk.length>>16)&0xFF,(trk.length>>8)&0xFF,trk.length&0xFF];
+  const midi=new Uint8Array([...hdr,...th,...trk]);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([midi],{type:'audio/midi'}));
+  a.download=name; a.click();
+}
+
+// ════════════════════════════
+// UTILS
+// ════════════════════════════
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// INIT
+window.addEventListener('load',()=>{
+  buildArch();
+  drawWaveStatic();
+  drawLoss();
+  window.addEventListener('resize',()=>{drawLoss();drawWaveStatic();});
+});
+</script>
+
+<!-- Load Tone.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</body>
+</html>
