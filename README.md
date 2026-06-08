@@ -1,7 +1,4 @@
-Alrighttt this is actually a really cool project 😭🔥
-I’ll give you a **clean, professional README** you can directly paste into GitHub for your app.
 
----
 
 # ⚡ Cursed Harmonics — AI Music Generator
 
@@ -151,9 +148,3 @@ Built to explore the intersection of:
 
 ---
 
-If you want, I can also:
-
-* Make this README look **even more “GitHub sexy”** (badges, GIFs, screenshots 😏)
-* OR help you **turn this into a real working AI backend project** (that would be insane for your portfolio)
-
-Just say the word bro 🚀
